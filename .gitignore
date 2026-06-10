@@ -1,0 +1,19 @@
+# Python temporary files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Databases
+database.db
+
+# User uploaded content
+uploads/*
+!uploads/.gitkeep
+
+# Environment variables
+.env
+
+# Virtual environments
+venv/
+env/
+.venv/

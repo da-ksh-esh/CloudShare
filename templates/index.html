@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+  <head>
+    <title>File Sharing App</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <button id="theme-toggle" class="theme-toggle" title="Toggle Theme"> 🌓 </button>
+    <div class="container">
+      <h1>CloudShare</h1>
+      <div class="sync-center" style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 16px; margin-bottom: 30px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
+          <div>
+            <p style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px;">Your Device Pin</p>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 1.5rem; font-weight: 800; color: var(--text-pin);">{{ device_id }}</span>
+              <button class="btn copy-btn" style="padding: 4px 8px; font-size: 0.7rem;" onclick="copyToClipboard('{{ device_id }}', this)">Copy Pin</button>
+            </div>
+          </div>
+          <form action="/sync" method="POST" class="sync-form" style="display: flex; gap: 10px; flex: 1; max-width: 300px;">
+            <input type="text" name="pin" placeholder="Enter Sync Pin" required class="glass-input">
+            <button type="submit" class="btn upload-btn" style="padding: 10px 20px;">Sync</button>
+          </form>
+        </div>
+        {% if linked_devices %}
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border);">
+          <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 8px;">Synced Devices:</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            {% for pin in linked_devices %}
+            <div style="background: var(--bg); padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; border: 1px solid var(--border); display: flex; align-items: center; gap: 8px;">
+              <span>{{ pin }}</span>
+              <a href="/unsync/{{ pin }}" style="color: var(--danger); text-decoration: none; font-weight: bold; font-size: 1rem;" title="Unsync">&times;</a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="actions-bar">
+        <a href="/upload" class="btn upload-btn"> + Upload New File </a>
+        <form action="/" method="GET" class="search-form">
+          <input type="text" name="search" placeholder="Search files..." value="{{ search_query }}">
+          <button type="submit" class="btn search-btn">Search</button>
+        </form>
+      </div>
+      <br />
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 10px; text-align: right;">⚠️ Files expire automatically after 24 hours</p>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Device</th>
+              <th>Name</th>
+              <th>Size (KB)</th>
+              <th>Uploaded</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for file in files %}
+            <tr>
+              <td>
+                <span class="device-badge {% if file[5] == device_id %}own-device{% endif %}">
+                  {{ "Me" if file[5] == device_id else file[5] }}
+                </span>
+              </td>
+              <td>
+                <div class="filename">
+                  <span>{{ file[6] }}</span>
+                  {{ file[1] }}
+                </div>
+              </td>
+              <td>{{ "%.2f"|format(file[2]/1024) }}</td>
+              <td>{{ file[3] }}</td>
+              <td>
+                <a href="/download/{{ file[4] }}" class="btn download"> Download </a>
+                <button class="btn copy-btn" onclick="copyShareLink(this, '{{ file[4] }}')"> Copy Link </button>
+                <a href="/delete/{{ file[0] }}" class="btn delete"> Delete </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if not files %}
+      <div class="empty-state">
+        <span class="empty-state-icon">📁</span>
+        <h3>No files shared yet</h3>
+        <p>Your uploaded files will appear here. Start by uploading a new file!</p>
+      </div>
+      {% endif %}
+    </div>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+</html>
