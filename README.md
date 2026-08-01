@@ -2,7 +2,7 @@
 
 > A privacy-focused, cross-device file sharing application built with Python/Flask, SQLite, Docker, and Apple-inspired Liquid Glassmorphism UI.
 
-🔗 **Live Demo:** [Deploy your app on Render to insert live link here]
+🔗 **Live Demo:** https://cloudshare-cyof.onrender.com
 
 ---
 
