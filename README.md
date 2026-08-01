@@ -1,6 +1,6 @@
 # ☁️ CloudShare: The File Sharing App
 
-CloudShare is a premium, privacy-focused file sharing application designed for seamless cross-device synchronization without the need for traditional user accounts. It features a modern UI with Apple-inspired liquid glassmorphism, bidirectional sync, and secure obfuscated sharing.
+CloudShare is a privacy-focused file sharing application designed for seamless cross-device synchronization without the need for traditional user accounts. It features a modern UI with Apple-inspired liquid glassmorphism, bidirectional sync, and secure obfuscated sharing.
 
 ---
 
