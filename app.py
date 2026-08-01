@@ -17,6 +17,8 @@ app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 def get_file_icon(filename):
+    if not filename:
+        return '📄'
     ext = os.path.splitext(filename)[1].lower()
     icons = {
         '.jpg': '🖼️', '.jpeg': '🖼️', '.png': '🖼️', '.gif': '🖼️', '.webp': '🖼️',
@@ -29,18 +31,28 @@ def get_file_icon(filename):
     return icons.get(ext, '📄')
 
 def cleanup_expired_files():
-    conn = sqlite3.connect(DATABASE)
-    cursor = conn.cursor()
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute("SELECT id, filename FROM files WHERE expires_at < ?", (now,))
-    expired = cursor.fetchall()
-    for fid, filename in expired:
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        if os.path.exists(filepath):
-            os.remove(filepath)
-        cursor.execute("DELETE FROM files WHERE id = ?", (fid,))
-    conn.commit()
-    conn.close()
+    try:
+        conn = sqlite3.connect(DATABASE)
+        cursor = conn.cursor()
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute("SELECT id, filename FROM files WHERE expires_at IS NOT NULL AND expires_at < ?", (now,))
+        expired = cursor.fetchall()
+        for fid, filename in expired:
+            if filename:
+                filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+                try:
+                    if os.path.exists(filepath):
+                        os.remove(filepath)
+                except Exception as e:
+                    print(f"Error removing expired file {filepath}: {e}")
+            try:
+                cursor.execute("DELETE FROM files WHERE id = ?", (fid,))
+            except Exception as e:
+                print(f"Error deleting expired file record {fid}: {e}")
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"Error in cleanup_expired_files: {e}")
 
 def generate_pin():
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
@@ -144,11 +156,17 @@ def sync_device():
     if target_pin and target_pin != my_pin:
         conn = sqlite3.connect(DATABASE)
         cursor = conn.cursor()
-        try:
-            cursor.execute("INSERT INTO sync_links (device_a, device_b) VALUES (?, ?)", (my_pin, target_pin))
-            conn.commit()
-        except sqlite3.IntegrityError:
-            pass
+        cursor.execute("""
+            SELECT 1 FROM sync_links 
+            WHERE (device_a = ? AND device_b = ?) 
+               OR (device_a = ? AND device_b = ?)
+        """, (my_pin, target_pin, target_pin, my_pin))
+        if not cursor.fetchone():
+            try:
+                cursor.execute("INSERT INTO sync_links (device_a, device_b) VALUES (?, ?)", (my_pin, target_pin))
+                conn.commit()
+            except sqlite3.IntegrityError:
+                pass
         conn.close()
     return redirect(url_for("home"))
 
@@ -171,16 +189,30 @@ def unsync_device(pin):
 def download_file(share_id):
     conn = sqlite3.connect(DATABASE)
     cursor = conn.cursor()
-    cursor.execute("SELECT filename FROM files WHERE share_id=?", (share_id,))
+    cursor.execute("SELECT id, filename, expires_at FROM files WHERE share_id=?", (share_id,))
     result = cursor.fetchone()
-    conn.close()
     if result:
-        filename = result[0]
+        fid, filename, expires_at = result
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        if expires_at and expires_at < now:
+            filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            try:
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+            except Exception:
+                pass
+            cursor.execute("DELETE FROM files WHERE id=?", (fid,))
+            conn.commit()
+            conn.close()
+            return "File has expired", 410
+
+        conn.close()
         return send_from_directory(
             app.config["UPLOAD_FOLDER"],
             filename,
             as_attachment=True
         )
+    conn.close()
     return "File not found", 404
 
 @app.route("/delete/<int:file_id>")
@@ -197,9 +229,13 @@ def delete_file(file_id):
     result = cursor.fetchone()
     if result:
         filename = result[0]
-        filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        if os.path.exists(filepath):
-            os.remove(filepath)
+        if filename:
+            filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            try:
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+            except Exception as e:
+                print(f"Error removing file {filepath}: {e}")
         cursor.execute("DELETE FROM files WHERE id=?", (file_id,))
         conn.commit()
     conn.close()
@@ -213,10 +249,19 @@ def upload():
     if request.method == "POST":
         file = request.files.get("file")
         if file and file.filename:
-            filename = secure_filename(file.filename)
-            base, ext = os.path.splitext(filename)
+            raw_filename = file.filename
+            sec_filename = secure_filename(raw_filename)
+            orig_base, orig_ext = os.path.splitext(raw_filename)
+            sec_base, sec_ext = os.path.splitext(sec_filename)
+
+            ext = orig_ext if orig_ext else sec_ext
+            if sec_filename == orig_ext.lstrip(".") or not sec_base or sec_base.startswith("."):
+                base = f"file_{uuid.uuid4().hex[:8]}"
+            else:
+                base = sec_base
+
             counter = 1
-            new_filename = filename
+            new_filename = f"{base}{ext}"
             while os.path.exists(os.path.join(app.config["UPLOAD_FOLDER"], new_filename)):
                 new_filename = f"{base}_{counter}{ext}"
                 counter += 1

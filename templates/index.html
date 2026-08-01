@@ -73,12 +73,14 @@
                   {{ file[1] }}
                 </div>
               </td>
-              <td>{{ "%.2f"|format(file[2]/1024) }}</td>
+              <td>{{ "%.2f"|format((file[2] or 0)/1024) }}</td>
               <td>{{ file[3] }}</td>
               <td>
-                <a href="/download/{{ file[4] }}" class="btn download"> Download </a>
-                <button class="btn copy-btn" onclick="copyShareLink(this, '{{ file[4] }}')"> Copy Link </button>
-                <a href="/delete/{{ file[0] }}" class="btn delete"> Delete </a>
+                <div class="action-buttons">
+                  <a href="/download/{{ file[4] }}" class="btn download"> Download </a>
+                  <button class="btn copy-btn" onclick="copyShareLink(this, '{{ file[4] }}')"> Copy Link </button>
+                  <a href="/delete/{{ file[0] }}" class="btn delete"> Delete </a>
+                </div>
               </td>
             </tr>
             {% endfor %}
